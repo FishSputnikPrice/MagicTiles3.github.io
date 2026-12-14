@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Magic Tiles 3 — Custom Edition v2</title>
+<style>
+  :root {
+    --primary: #00e5ff;
+    --secondary: #ff2a85;
+    --gold: #ffd700;
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --text: #ffffff;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: #090a14;
+    color: var(--text);
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    max-width: 560px;
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+    touch-action: none;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  #bgBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(circle at 50% 20%, #1d1545 0%, #070812 100%);
+    transition: background 0.6s ease;
+  }
+
+  /* UI Overlays */
+  .screen {
+    position: absolute;
+    inset: 0;
+    max-width: 560px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: rgba(8, 10, 22, 0.85);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    z-index: 20;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    padding: 20px 18px;
+    overflow-y: auto;
+  }
+
+  .screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none !important;
+    transform: scale(0.97);
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .logo {
+    font-size: 25px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #00e5ff, #ff2a85, #ffd700);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .currency-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--glass-border);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 5px;
+    border-radius: 14px;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.65);
+    font-weight: 700;
+    font-size: 13px;
+    padding: 10px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(135deg, #00c6ff, #0072ff);
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(0, 114, 255, 0.4);
+  }
+
+  .tab-content {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    padding-bottom: 16px;
+  }
+
+  .tab-content.active {
+    display: flex;
+  }
+
+  .song-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 12px 14px;
+    transition: transform 0.15s, border-color 0.2s, background 0.2s;
+  }
+
+  .song-card:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(0, 229, 255, 0.5);
+  }
+
+  .song-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .song-disc {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+
+  .song-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .song-title {
+    font-weight: 800;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+
+  .song-stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .stars {
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+
+  .play-btn {
+    background: linear-gradient(135deg, #ff2a85, #ff7b00);
+    border: none;
+    color: white;
+    font-weight: 800;
+    font-size: 13px;
+    padding: 10px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(255, 42, 133, 0.4);
+    transition: transform 0.15s;
+    flex-shrink: 0;
+  }
+
+  .play-btn:active {
+    transform: scale(0.94);
+  }
+
+  .diff-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 10px 14px;
+    border-radius: 14px;
+    margin-bottom: 4px;
+  }
+
+  .diff-options {
+    display: flex;
+    gap: 6px;
+  }
+
+  .diff-btn {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.05);
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .diff-btn.active {
+    background: #00e5ff;
+    color: #050a18;
+    border-color: #00e5ff;
+  }
+
+  .section-title {
+    font-size: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.65);
+    margin: 6px 0 4px;
+  }
+
+  .skins-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .skin-card {
+    background: rgba(255, 255, 255, 0.07);
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 10px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+  }
+
+  .skin-card.selected {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.25);
+  }
+
+  .skin-preview {
+    width: 100%;
+    height: 64px;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+
+  .skin-name {
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .skin-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.12);
+    color: #00e5ff;
+    font-weight: 700;
+  }
+
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 14px;
+    border-radius: 14px;
+    gap: 10px;
+  }
+
+  .setting-row label {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .setting-desc {
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+    margin-top: 2px;
+  }
+
+  input[type="range"] {
+    accent-color: #00e5ff;
+    width: 130px;
+  }
+
+  /* In-Game HUD */
+  #hud {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 560px;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  #hud.hidden {
+    display: none;
+  }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .pause-btn {
+    pointer-events: auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+
+  .score-box {
+    text-align: center;
+  }
+
+  .score-val {
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  }
+
+  .combo-val {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.7);
+    min-height: 18px;
+  }
+
+  .stars-hud {
+    font-size: 18px;
+    letter-spacing: 2px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+
+  .progress-wrap {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00e5ff, #ff2a85, #ffd700);
+    transition: width 0.1s linear;
+  }
+
+  .modal-card {
+    margin: auto;
+    width: 100%;
+    max-width: 380px;
+    background: rgba(16, 20, 38, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 24px;
+    padding: 26px 22px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  }
+
+  .modal-title {
+    font-size: 26px;
+    font-weight: 900;
+    margin-bottom: 6px;
+  }
+
+  .modal-sub {
+    font-size: 14px;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 18px;
+  }
+
+  .result-stars {
+    font-size: 38px;
+    margin-bottom: 14px;
+    letter-spacing: 6px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat-box {
+    background: rgba(255,255,255,0.06);
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.6);
+    text-transform: uppercase;
+  }
+
+  .stat-num {
+    font-size: 18px;
+    font-weight: 800;
+    margin-top: 2px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn-primary, .btn-secondary {
+    flex: 1;
+    padding: 13px;
+    border-radius: 14px;
+    border: none;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #00e5ff, #0072ff);
+    color: #fff;
+  }
+
+  .btn-secondary {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+  }
+
+  .key-hints {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 560px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    text-align: center;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0.45;
+    font-weight: 900;
+    font-size: 16px;
+  }
+
+  .key-hints.hidden {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div id="bgBackdrop"></div>
+<div id="app">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <button class="pause-btn" id="pauseBtn">❚❚</button>
+      <div class="score-box">
+        <div class="score-val" id="hudScore">0</div>
+        <div class="combo-val" id="hudCombo"></div>
+      </div>
+      <div class="stars-hud" id="hudStars">☆☆☆</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-fill" id="hudProgress"></div>
+    </div>
+  </div>
+
+  <div class="key-hints hidden" id="keyHints">
+    <div>D</div><div>F</div><div>J</div><div>K</div>
+  </div>
+
+  <!-- Main Menu Screen -->
+  <div class="screen" id="menuScreen">
+    <div class="top-bar">
+      <div class="logo">MAGIC TILES 3</div>
+      <div class="currency-pill"><span>💎</span> <span id="gemCount">500</span></div>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="songsTab">🎵 Треки</button>
+      <button class="tab-btn" data-tab="skinsTab">🎨 Скины</button>
+      <button class="tab-btn" data-tab="settingsTab">⚙️ Настройки</button>
+    </div>
+
+    <!-- Songs Tab -->
+    <div class="tab-content active" id="songsTab">
+      <div class="diff-bar">
+        <span style="font-size:13px;font-weight:700;">Сложность:</span>
+        <div class="diff-options">
+          <button class="diff-btn" data-diff="easy">Лёгкая</button>
+          <button class="diff-btn active" data-diff="normal">Норма</button>
+          <button class="diff-btn" data-diff="hard">Хард</button>
+        </div>
+      </div>
+      <div id="songList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+
+    <!-- Skins Tab -->
+    <div class="tab-content" id="skinsTab">
+      <div class="section-title">Скины фона (Арены)</div>
+      <div class="skins-grid" id="bgSkinsGrid"></div>
+
+      <div class="section-title" style="margin-top:10px;">Скины плиток</div>
+      <div class="skins-grid" id="tileSkinsGrid"></div>
+
+      <div class="section-title" style="margin-top:10px;">Эффекты нажатия (Частицы)</div>
+      <div class="skins-grid" id="fxSkinsGrid"></div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div class="tab-content" id="settingsTab">
+      <div class="setting-row">
+        <div>
+          <label>Свободное нажатие (не в бит)</label>
+          <div class="setting-desc">Нажимайте плитки в любой точке экрана, пустые клики не убивают</div>
+        </div>
+        <input type="checkbox" id="freeTapToggle" checked style="width:22px;height:22px;accent-color:#00e5ff;flex-shrink:0;">
+      </div>
+      <div class="setting-row">
+        <label>Громкость музыки</label>
+        <input type="range" id="volMusic" min="0" max="1" step="0.05" value="0.9">
+      </div>
+      <div class="setting-row">
+        <label>Звук клика / ошибки</label>
+        <input type="range" id="volSfx" min="0" max="1" step="0.05" value="0.5">
+      </div>
+      <div class="setting-row">
+        <label>Подсказки клавиш (D F J K)</label>
+        <input type="checkbox" id="showKeysToggle" checked style="width:20px;height:20px;accent-color:#00e5ff;">
+      </div>
+      <div class="setting-row">
+        <label>Визуализатор эквалайзера</label>
+        <input type="checkbox" id="visualizerToggle" checked style="width:20px;height:20px;accent-color:#00e5ff;">
+      </div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.6);line-height:1.5;margin-top:4px;">
+        Управление: нажимайте прямо по плиткам (или на дорожку клавишами <b>D, F, J, K</b> / <b>1, 2, 3, 4</b> / стрелками). Плитку можно сбить в любой момент, пока она видна на экране!
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Screen -->
+  <div class="screen hidden" id="pauseScreen">
+    <div class="modal-card">
+      <div class="modal-title">Пауза</div>
+      <div class="modal-sub" id="pauseSongTitle">Трек</div>
+      <div class="btn-row" style="flex-direction:column;">
+        <button class="btn-primary" id="resumeBtn">Продолжить</button>
+        <button class="btn-secondary" id="restartPauseBtn">Начать заново</button>
+        <button class="btn-secondary" id="quitPauseBtn">В меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Result Screen -->
+  <div class="screen hidden" id="resultScreen">
+    <div class="modal-card">
+      <div class="modal-title" id="resultTitle">Финиш!</div>
+      <div class="modal-sub" id="resultSub">Отличная игра</div>
+      <div class="result-stars" id="resultStars">★★★</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">Счёт</div>
+          <div class="stat-num" id="resScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Макс. комбо</div>
+          <div class="stat-num" id="resCombo">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Точность</div>
+          <div class="stat-num" id="resAcc">100%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Награда</div>
+          <div class="stat-num" style="color:#00e5ff;" id="resReward">+50 💎</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="menuBtn">Меню</button>
+        <button class="btn-primary" id="retryBtn">Ещё раз</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== DATA & CATALOGS ====================
+var SONGS = [
+  { id: 's1', title: 'Новогодняя Династия', file: 'audio/track_7.mp3', bpm: 128, color: '#ff2a85', icon: '🎄' },
+  { id: 's2', title: 'КО МНЕ ДОМОЙ', file: 'audio/track_4.mp3', bpm: 138, color: '#ff7b00', icon: '🔥' },
+  { id: 's3', title: 'ЛУЧШИЕ ТВИНСЛОПЫ 2026', file: 'audio/track_5.mp3', bpm: 145, color: '#00e5ff', icon: '⚡' },
+  { id: 's4', title: 'МАНДАРИНКА КАВЕР', file: 'audio/track_6.mp3', bpm: 132, color: '#ffa500', icon: '🍊' },
+  { id: 's5', title: 'gummy', file: 'audio/track_2.mp3', bpm: 130, color: '#39ff14', icon: '🐻' },
+  { id: 's6', title: '2026-2027', file: 'audio/track_1.mp3', bpm: 140, color: '#b829ff', icon: '🎆' },
+  { id: 's7', title: 'Список в магазин на новый год', file: 'audio/track_8.mp3', bpm: 126, color: '#00ffa3', icon: '🛒' },
+  { id: 's8', title: 'itakpoexali', file: 'audio/track_3.mp3', bpm: 124, color: '#ffd700', icon: '🎒' }
+];
+
+var BG_SKINS = [
+  {
+    id: 'midnight_aurora',
+    name: 'Полярная ночь',
+    price: 0,
+    top: '#0b1026', mid: '#182854', bot: '#090d1e',
+    line: 'rgba(255,255,255,0.12)', accent: '#00e5ff',
+    stars: true, snow: false
+  },
+  {
+    id: 'winter_xmas',
+    name: 'Зимняя сказка',
+    price: 0,
+    top: '#0d253f', mid: '#1d4e89', bot: '#09182b',
+    line: 'rgba(200,240,255,0.18)', accent: '#7ce8ff',
+    stars: false, snow: true
+  },
+  {
+    id: 'cyber_neon',
+    name: 'Киберпанк 2026',
+    price: 150,
+    top: '#1a0633', mid: '#3b0963', bot: '#120322',
+    line: 'rgba(255, 42, 133, 0.25)', accent: '#ff2a85',
+    stars: false, snow: false, grid: true
+  },
+  {
+    id: 'sunset_gold',
+    name: 'Золотой закат',
+    price: 250,
+    top: '#2b0f1c', mid: '#6e2136', bot: '#1a0810',
+    line: 'rgba(255, 215, 0, 0.2)', accent: '#ffd700',
+    stars: true, snow: false
+  },
+  {
+    id: 'emerald_forest',
+    name: 'Изумрудный лес',
+    price: 350,
+    top: '#06211a', mid: '#0e4738', bot: '#041410',
+    line: 'rgba(0, 255, 163, 0.16)', accent: '#00ffa3',
+    stars: true, snow: false
+  },
+  {
+    id: 'sakura_dream',
+    name: 'Сакура',
+    price: 450,
+    top: '#2e142c', mid: '#59254a', bot: '#1f0b1d',
+    line: 'rgba(255, 182, 193, 0.22)', accent: '#ff9ebb',
+    stars: false, snow: true
+  }
+];
+
+var TILE_SKINS = [
+  {
+    id: 'classic_piano',
+    name: 'Классика Рояль',
+    price: 0,
+    fillTop: '#1c2237', fillBot: '#090c15',
+    border: '#4a5885', glow: 'rgba(0, 229, 255, 0.45)',
+    holdFill: '#00b4d8', radius: 10
+  },
+  {
+    id: 'neon_pulse',
+    name: 'Неоновый импульс',
+    price: 0,
+    fillTop: '#ff2a85', fillBot: '#790944',
+    border: '#ff85b8', glow: 'rgba(255, 42, 133, 0.7)',
+    holdFill: '#00e5ff', radius: 14
+  },
+  {
+    id: 'ice_crystal',
+    name: 'Ледяной кристалл',
+    price: 150,
+    fillTop: '#a8f0ff', fillBot: '#2998c9',
+    border: '#ffffff', glow: 'rgba(168, 240, 255, 0.75)',
+    holdFill: '#72efdd', radius: 8
+  },
+  {
+    id: 'royal_gold',
+    name: 'Королевское золото',
+    price: 300,
+    fillTop: '#ffe066', fillBot: '#b87d00',
+    border: '#fff3b0', glow: 'rgba(255, 215, 0, 0.75)',
+    holdFill: '#ff9e00', radius: 12
+  },
+  {
+    id: 'toxic_lime',
+    name: 'Кислотный лайм',
+    price: 400,
+    fillTop: '#70e000', fillBot: '#1b4332',
+    border: '#ccff33', glow: 'rgba(112, 224, 0, 0.75)',
+    holdFill: '#00f5d4', radius: 14
+  },
+  {
+    id: 'holo_prism',
+    name: 'Голограмма',
+    price: 600,
+    fillTop: '#b5179e', fillBot: '#3f37c9',
+    border: '#4cc9f0', glow: 'rgba(76, 201, 240, 0.8)',
+    holdFill: '#f72585', radius: 16
+  }
+];
+
+var FX_SKINS = [
+  { id: 'sparks', name: 'Искры', price: 0, colors: ['#00e5ff', '#ffffff', '#ff2a85'] },
+  { id: 'snowflakes', name: 'Снежинки', price: 0, colors: ['#ffffff', '#caf0f8', '#90e0ef'] },
+  { id: 'gold_burst', name: 'Золотой салют', price: 200, colors: ['#ffd700', '#ffaa00', '#ffffff'] },
+  { id: 'rainbow', name: 'Радуга', price: 350, colors: ['#ff0055', '#ffdd00', '#00ff88', '#00ccff', '#aa00ff'] }
+];
+
+// ==================== STATE & STORAGE ====================
+var defaultSave = {
+  gems: 500,
+  unlockedBg: ['midnight_aurora', 'winter_xmas'],
+  unlockedTile: ['classic_piano', 'neon_pulse'],
+  unlockedFx: ['sparks', 'snowflakes'],
+  selectedBg: 'midnight_aurora',
+  selectedTile: 'classic_piano',
+  selectedFx: 'sparks',
+  bestScores: {},
+  bestStars: {},
+  difficulty: 'normal',
+  volMusic: 0.9,
+  volSfx: 0.5,
+  showKeys: true,
+  visualizer: true,
+  freeTap: true
+};
+
+var save = Object.assign({}, defaultSave);
+try {
+  var rawSave = window.localStorage ? window.localStorage.getItem('mt3_custom_save_v2') : null;
+  if (rawSave) {
+    save = Object.assign({}, defaultSave, JSON.parse(rawSave));
+  }
+} catch (err) {
+  save = Object.assign({}, defaultSave);
+}
+function persist() {
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem('mt3_custom_save_v2', JSON.stringify(save));
+    }
+  } catch (err) {}
+}
+
+// ==================== AUDIO ENGINE ====================
+var audioCtx = null;
+var musicAudio = new Audio();
+var analyser = null;
+var dataArray = null;
+var sourceNode = null;
+var audioGraphConnected = false;
+
+function initAudioContext() {
+  try {
+    if (!audioCtx) {
+      var AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    // IMPORTANT: Do NOT set crossOrigin on local file:// audio, or WebAudio throws SecurityError and mutes sound!
+    if (!audioGraphConnected && window.location.protocol !== 'file:') {
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+      sourceNode = audioCtx.createMediaElementSource(musicAudio);
+      sourceNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      audioGraphConnected = true;
+    }
+  } catch (e) {
+    // Fallback cleanly to standard HTML5 Audio if WebAudio fails
+    audioGraphConnected = false;
+  }
+}
+
+function playSfx(type, lane = 0) {
+  if (save.volSfx <= 0.01) return;
+  try {
+    if (!audioCtx) initAudioContext();
+    if (!audioCtx) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    var now = audioCtx.currentTime;
+
+    if (type === 'hit') {
+      var freqs = [523.25, 587.33, 659.25, 783.99];
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freqs[lane % 4], now);
+      gain.gain.setValueAtTime(save.volSfx * 0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } else if (type === 'miss') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.linearRampToValueAtTime(75, now + 0.22);
+      gain.gain.setValueAtTime(save.volSfx * 0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+  } catch (e) {}
+}
+
+// ==================== CANVAS & RENDERING SETUP ====================
+var canvas = document.getElementById('gameCanvas');
+var ctx = canvas.getContext('2d');
+var W = 420;
+var H = 800;
+
+function resizeCanvas() {
+  var rect = canvas.getBoundingClientRect();
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = rect.width || 420;
+  H = rect.height || 800;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  hitLineY = H * 0.82;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+var ambientParticles = Array.from({ length: 45 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: 1 + Math.random() * 2.5,
+  sp: 0.05 + Math.random() * 0.15,
+  phase: Math.random() * Math.PI * 2
+}));
+
+// ==================== GAMEPLAY ENGINE ====================
+var gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
+var currentSong = null;
+var tiles = [];
+var particles = [];
+var floatingTexts = [];
+var laneFlashes = [0, 0, 0, 0];
+var heldTiles = [null, null, null, null];
+
+var score = 0;
+var combo = 0;
+var maxCombo = 0;
+var totalTiles = 0;
+var hitTiles = 0;
+var songDuration = 60;
+var scrollSpeed = 480;
+var hitLineY = H * 0.82;
+var lastFrameTime = 0;
+var gameClock = 0;
+var failFlash = 0;
+var startTimestamp = 0;
+
+function getDiffConfig() {
+  if (save.difficulty === 'easy') return { speedMult: 0.8, density: 0.72, longChance: 0.14, scoreMult: 0.85 };
+  if (save.difficulty === 'hard') return { speedMult: 1.25, density: 1.22, longChance: 0.28, scoreMult: 1.35 };
+  return { speedMult: 1.0, density: 1.0, longChance: 0.22, scoreMult: 1.0 };
+}
+
+function generateBeatmap(song, duration) {
+  var diff = getDiffConfig();
+  var beatInterval = (60 / song.bpm) / diff.density;
+  var generated = [];
+  var t = 1.2;
+  var prevLane = -1;
+
+  var seed = song.id.charCodeAt(1) * 9973;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  }
+
+  while (t < duration - 1.2) {
+    var lane = Math.floor(rand() * 4);
+    if (lane === prevLane && rand() < 0.75) {
+      lane = (lane + 1 + Math.floor(rand() * 3)) % 4;
+    }
+    prevLane = lane;
+
+    var isLong = rand() < diff.longChance;
+    var holdDur = isLong ? beatInterval * (1.2 + Math.floor(rand() * 2) * 0.6) : 0;
+
+    generated.push({
+      lane,
+      time: t,
+      duration: holdDur,
+      hit: false,
+      holding: false,
+      missed: false,
+      topY: -999,
+      bottomY: -999
+    });
+
+    if (save.difficulty !== 'easy' && !isLong && rand() < 0.12) {
+      var lane2 = (lane + 2) % 4;
+      generated.push({
+        lane: lane2,
+        time: t,
+        duration: 0,
+        hit: false,
+        holding: false,
+        missed: false,
+        topY: -999,
+        bottomY: -999
+      });
+    }
+
+    var stepMult = isLong ? Math.ceil(holdDur / beatInterval) + 0.35 : (rand() < 0.25 ? 0.55 : 1.0);
+    t += beatInterval * stepMult;
+  }
+  return generated;
+}
+
+function getTileRect(t) {
+  var baseTileH = Math.max(125, H * 0.175);
+  var timeUntilHit = t.time - gameClock;
+  var bottomY = hitLineY - timeUntilHit * scrollSpeed;
+  var tileH = t.duration > 0 ? Math.max(baseTileH, t.duration * scrollSpeed) : baseTileH;
+  var topY = bottomY - tileH;
+  return { topY, bottomY, tileH };
+}
+
+function startGame(song) {
+  try {
+  initAudioContext();
+  currentSong = song;
+  gameState = 'playing';
+  score = 0;
+  combo = 0;
+  maxCombo = 0;
+  hitTiles = 0;
+  failFlash = 0;
+  particles = [];
+  floatingTexts = [];
+  laneFlashes = [0, 0, 0, 0];
+  heldTiles = [null, null, null, null];
+
+  var diff = getDiffConfig();
+  scrollSpeed = (H * 0.65) * diff.speedMult;
+  hitLineY = H * 0.82;
+
+  // Build map immediately so tiles never stall even if metadata loads slowly
+  songDuration = 60;
+  tiles = generateBeatmap(song, songDuration);
+  totalTiles = tiles.length;
+  gameClock = 0;
+  startTimestamp = performance.now();
+  lastFrameTime = startTimestamp;
+
+  musicAudio.pause();
+  musicAudio.src = song.file;
+  musicAudio.volume = save.volMusic;
+  musicAudio.currentTime = 0;
+
+  musicAudio.onloadedmetadata = () => {
+    if (musicAudio.duration && isFinite(musicAudio.duration) && Math.abs(musicAudio.duration - songDuration) > 1) {
+      songDuration = musicAudio.duration;
+      tiles = generateBeatmap(song, songDuration);
+      totalTiles = tiles.length;
+    }
+  };
+
+  musicAudio.play().catch(() => {});
+
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('pauseScreen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('keyHints').classList.toggle('hidden', !save.showKeys);
+  updateHud();
+  } catch (err) {
+    alert('Ошибка запуска трека: ' + (err && err.message ? err.message : err));
+  }
+}
+
+function finishGame(completed) {
+  if (gameState === 'gameover') return;
+  gameState = 'gameover';
+  musicAudio.pause();
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('keyHints').classList.add('hidden');
+
+  var accuracy = totalTiles > 0 ? Math.min(100, Math.round((hitTiles / totalTiles) * 100)) : 100;
+  var stars = 0;
+  if (completed && accuracy >= 90) stars = 3;
+  else if (completed && accuracy >= 65) stars = 2;
+  else if (completed || accuracy >= 35) stars = 1;
+
+  var reward = Math.max(15, Math.round(score / 25) + stars * 30);
+  save.gems += reward;
+
+  var prevBest = save.bestScores[currentSong.id] || 0;
+  if (score > prevBest) save.bestScores[currentSong.id] = score;
+  var prevStars = save.bestStars[currentSong.id] || 0;
+  if (stars > prevStars) save.bestStars[currentSong.id] = stars;
+  persist();
+
+  document.getElementById('resultTitle').textContent = completed ? 'Трек пройден!' : 'Плитка упущена!';
+  document.getElementById('resultSub').textContent = currentSong.title;
+  document.getElementById('resultStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  document.getElementById('resScore').textContent = score;
+  document.getElementById('resCombo').textContent = maxCombo;
+  document.getElementById('resAcc').textContent = accuracy + '%';
+  document.getElementById('resReward').textContent = `+${reward} 💎`;
+
+  document.getElementById('resultScreen').classList.remove('hidden');
+}
+
+function spawnHitParticles(x, y, isPerfect) {
+  var fx = FX_SKINS.find(f => f.id === save.selectedFx) || FX_SKINS[0];
+  var count = isPerfect ? 16 : 10;
+  for (var i = 0; i < count; i++) {
+    var angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    var speed = 90 + Math.random() * 210;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 40,
+      life: 1.0,
+      size: 3 + Math.random() * 4,
+      color: fx.colors[Math.floor(Math.random() * fx.colors.length)]
+    });
+  }
+}
+
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 1.0 });
+}
+
+function triggerLaneDown(lane, clickY = null) {
+  if (gameState !== 'playing') return;
+  laneFlashes[lane] = 1.0;
+  var laneW = W / 4;
+  var centerX = lane * laneW + laneW / 2;
+
+  // Find ANY unhit tile in this lane that is currently anywhere on screen (top to bottom)
+  var target = null;
+  var bestDist = Infinity;
+  var bestBottomY = -Infinity;
+
+  for (var i = 0; i < tiles.length; i++) {
+    var t = tiles[i];
+    if (t.lane === lane && !t.hit && !t.missed) {
+      var { topY, bottomY } = getTileRect(t);
+      if (bottomY >= -50 && topY <= H + 60) {
+        if (clickY !== null) {
+          var midY = (topY + bottomY) / 2;
+          var inside = (clickY >= topY - 24 && clickY <= bottomY + 24);
+          var dist = inside ? 0 : Math.abs(clickY - midY);
+          if (dist < bestDist || (dist === bestDist && bottomY > bestBottomY)) {
+            bestDist = dist;
+            bestBottomY = bottomY;
+            target = t;
+          }
+        } else if (bottomY > bestBottomY) {
+          bestBottomY = bottomY;
+          target = t;
+        }
+      }
+    }
+  }
+
+  if (target) {
+    target.hit = true;
+    hitTiles++;
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+
+    var { topY, bottomY } = getTileRect(target);
+    var timingDiff = Math.abs(target.time - gameClock);
+    var isPerfect = timingDiff < 0.14;
+    var diffMult = getDiffConfig().scoreMult;
+    var pts = Math.round((isPerfect ? 30 : 20) * diffMult * (1 + Math.min(combo, 50) * 0.02));
+    score += pts;
+
+    playSfx('hit', lane);
+    var fxY = clickY !== null ? Math.max(topY, Math.min(bottomY, clickY)) : Math.min(H - 30, Math.max(40, bottomY - 25));
+    spawnHitParticles(centerX, fxY, isPerfect);
+    addFloatingText(centerX, fxY - 25, isPerfect ? 'PERFECT!' : 'NICE!', isPerfect ? '#ffd700' : '#00e5ff');
+
+    if (target.duration > 0) {
+      target.holding = true;
+      heldTiles[lane] = target;
+    }
+    updateHud();
+  } else {
+    // Free-tap mode: tapping an empty lane does NOT kill you; it just gives a soft visual pulse & resets combo if strict mode is off
+    if (save.freeTap) {
+      // Gentle feedback without game over
+      addFloatingText(centerX, clickY || hitLineY - 20, '•', 'rgba(255,255,255,0.35)');
+    } else {
+      failFlash = 1.0;
+      playSfx('miss', lane);
+      addFloatingText(centerX, clickY || hitLineY - 30, 'МИМО!', '#ff2a85');
+      finishGame(false);
+    }
+  }
+}
+
+function triggerLaneUp(lane) {
+  var held = heldTiles[lane];
+  if (held && held.holding) {
+    held.holding = false;
+    heldTiles[lane] = null;
+  }
+}
+
+function getLaneAndYFromClient(clientX, clientY) {
+  var rect = canvas.getBoundingClientRect();
+  var relX = clientX - rect.left;
+  var relY = clientY - rect.top;
+  var lane = Math.max(0, Math.min(3, Math.floor((relX / rect.width) * 4)));
+  return { lane, y: relY };
+}
+
+var activePointers = new Map();
+var lastInputTime = 0;
+
+function handleCanvasPress(clientX, clientY, pointerId = 'mouse') {
+  if (gameState !== 'playing') return;
+  var nowMs = performance.now();
+  var { lane, y } = getLaneAndYFromClient(clientX, clientY);
+  activePointers.set(pointerId, lane);
+  lastInputTime = nowMs;
+  triggerLaneDown(lane, y);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  handleCanvasPress(e.clientX, e.clientY, e.pointerId);
+});
+
+canvas.addEventListener('touchstart', (e) => {
+  if (gameState !== 'playing') return;
+  e.preventDefault();
+  // Fallback if pointerdown didn't fire on older mobile webviews
+  if (performance.now() - lastInputTime < 40) return;
+  for (var i = 0; i < e.changedTouches.length; i++) {
+    var tch = e.changedTouches[i];
+    handleCanvasPress(tch.clientX, tch.clientY, 'touch_' + tch.identifier);
+  }
+}, { passive: false });
+
+canvas.addEventListener('mousedown', (e) => {
+  if (gameState !== 'playing') return;
+  if (performance.now() - lastInputTime < 40) return;
+  handleCanvasPress(e.clientX, e.clientY, 'mouse');
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  var lane = activePointers.get(e.pointerId);
+  if (lane !== undefined) {
+    triggerLaneUp(lane);
+    activePointers.delete(e.pointerId);
+  }
+});
+
+canvas.addEventListener('pointercancel', (e) => {
+  var lane = activePointers.get(e.pointerId);
+  if (lane !== undefined) {
+    triggerLaneUp(lane);
+    activePointers.delete(e.pointerId);
+  }
+});
+
+var keyMap = {
+  'KeyD': 0, 'Digit1': 0, 'ArrowLeft': 0,
+  'KeyF': 1, 'Digit2': 1, 'ArrowDown': 1,
+  'KeyJ': 2, 'Digit3': 2, 'ArrowUp': 2,
+  'KeyK': 3, 'Digit4': 3, 'ArrowRight': 3
+};
+var pressedKeys = new Set();
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Escape' && (gameState === 'playing' || gameState === 'paused')) {
+    togglePause();
+    return;
+  }
+  var lane = keyMap[e.code];
+  if (lane !== undefined && !pressedKeys.has(e.code)) {
+    pressedKeys.add(e.code);
+    triggerLaneDown(lane, null);
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  var lane = keyMap[e.code];
+  if (lane !== undefined) {
+    pressedKeys.delete(e.code);
+    triggerLaneUp(lane);
+  }
+});
+
+function updateHud() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudCombo').textContent = combo >= 2 ? `${combo}x COMBO` : '';
+  var pct = Math.min(100, Math.max(0, (gameClock / songDuration) * 100));
+  document.getElementById('hudProgress').style.width = pct + '%';
+
+  var acc = totalTiles > 0 ? (hitTiles / totalTiles) : 0;
+  var stars = 0;
+  if (pct > 85 && acc >= 0.85) stars = 3;
+  else if (pct > 55 && acc >= 0.65) stars = 2;
+  else if (pct > 20 && acc >= 0.4) stars = 1;
+  document.getElementById('hudStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+}
+
+// ==================== MAIN LOOP & DRAWING ====================
+function roundRect(ctx, x, y, w, h, r) {
+  var rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+function render(now) {
+  var dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+  lastFrameTime = now;
+
+  var bgSkin = BG_SKINS.find(b => b.id === save.selectedBg) || BG_SKINS[0];
+  var tileSkin = TILE_SKINS.find(t => t.id === save.selectedTile) || TILE_SKINS[0];
+
+  var grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, bgSkin.top);
+  grad.addColorStop(0.55, bgSkin.mid);
+  grad.addColorStop(1, bgSkin.bot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (bgSkin.grid) {
+    ctx.strokeStyle = 'rgba(255, 42, 133, 0.14)';
+    ctx.lineWidth = 1;
+    var step = 40;
+    var offset = (now * 0.04) % step;
+    for (var y = offset; y < H; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  }
+
+  ambientParticles.forEach(p => {
+    p.y += p.sp * dt;
+    if (p.y > 1) p.y -= 1;
+    var px = (p.x + Math.sin(now * 0.001 + p.phase) * 0.02) * W;
+    var py = p.y * H;
+    ctx.fillStyle = bgSkin.snow ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.3)';
+    ctx.beginPath();
+    ctx.arc(px, py, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Visualizer (real audio data if available, or beat-synced fallback)
+  if (save.visualizer && gameState === 'playing') {
+    var barCount = 16;
+    var barW = W / barCount;
+    ctx.fillStyle = bgSkin.accent + '22';
+    if (audioGraphConnected && analyser && dataArray) {
+      analyser.getByteFrequencyData(dataArray);
+      for (var i = 0; i < barCount; i++) {
+        var val = dataArray[i] / 255;
+        var barH = val * H * 0.3;
+        ctx.fillRect(i * barW + 2, H - barH, barW - 4, barH);
+      }
+    } else if (currentSong) {
+      var beatPhase = (gameClock * (currentSong.bpm / 60)) * Math.PI;
+      for (var i = 0; i < barCount; i++) {
+        var val = 0.25 + 0.55 * Math.abs(Math.sin(beatPhase + i * 0.45)) * Math.cos(i * 0.2);
+        var barH = Math.max(8, val * H * 0.22);
+        ctx.fillRect(i * barW + 2, H - barH, barW - 4, barH);
+      }
+    }
+  }
+
+  // Lanes & Flashes
+  var laneW = W / 4;
+  for (var i = 0; i < 4; i++) {
+    if (laneFlashes[i] > 0) {
+      var fGrad = ctx.createLinearGradient(0, 0, 0, H);
+      fGrad.addColorStop(0, 'transparent');
+      fGrad.addColorStop(0.75, bgSkin.accent + Math.round(laneFlashes[i] * 55).toString(16).padStart(2, '0'));
+      fGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(i * laneW, 0, laneW, H);
+      laneFlashes[i] = Math.max(0, laneFlashes[i] - dt * 4.5);
+    }
+
+    if (i > 0) {
+      ctx.strokeStyle = bgSkin.line;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(i * laneW, 0);
+      ctx.lineTo(i * laneW, H);
+      ctx.stroke();
+    }
+  }
+
+  // Subtle rhythm guide line
+  ctx.strokeStyle = bgSkin.accent + '55';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(0, hitLineY);
+  ctx.lineTo(W, hitLineY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Update & Draw Tiles
+  if (gameState === 'playing') {
+    if (!musicAudio.paused && musicAudio.currentTime > 0) {
+      gameClock = musicAudio.currentTime;
+    } else {
+      gameClock += dt;
+    }
+
+    if (musicAudio.ended || gameClock >= songDuration) {
+      finishGame(true);
+    }
+
+    var padX = 5;
+
+    for (var i = 0; i < tiles.length; i++) {
+      var t = tiles[i];
+      var { topY, bottomY, tileH } = getTileRect(t);
+
+      // Hold scoring
+      if (t.holding) {
+        var endTime = t.time + t.duration;
+        if (gameClock >= endTime) {
+          t.holding = false;
+          heldTiles[t.lane] = null;
+          score += 25;
+          spawnHitParticles(t.lane * laneW + laneW / 2, Math.min(H - 30, bottomY), true);
+        } else {
+          score += Math.round(dt * 45);
+          if (Math.random() < 0.35) {
+            spawnHitParticles(t.lane * laneW + laneW / 2, Math.min(H - 30, Math.max(30, bottomY - 20)), false);
+          }
+        }
+      }
+
+      // Check miss only when an unhit tile falls completely below the bottom of the screen
+      if (!t.hit && !t.missed && topY > H + 15) {
+        t.missed = true;
+        failFlash = 1.0;
+        playSfx('miss', t.lane);
+        finishGame(false);
+        break;
+      }
+
+      if (bottomY < -40 || topY > H + 40) continue;
+
+      var x = t.lane * laneW + padX;
+      var w = laneW - padX * 2;
+
+      ctx.save();
+      if (t.hit && t.duration === 0) {
+        ctx.globalAlpha = 0.22;
+      }
+
+      var tGrad = ctx.createLinearGradient(0, topY, 0, bottomY);
+      tGrad.addColorStop(0, tileSkin.fillTop);
+      tGrad.addColorStop(1, tileSkin.fillBot);
+
+      ctx.shadowColor = tileSkin.glow;
+      ctx.shadowBlur = t.holding ? 22 : 10;
+      ctx.fillStyle = tGrad;
+      roundRect(ctx, x, topY, w, tileH, tileSkin.radius);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = tileSkin.border;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (t.duration > 0) {
+        var barX = x + w / 2 - 4;
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        roundRect(ctx, barX, topY + 16, 8, Math.max(10, tileH - 36), 4);
+        ctx.fill();
+
+        if (t.hit) {
+          var fillRatio = Math.min(1, Math.max(0, (gameClock - t.time) / t.duration));
+          var filledH = Math.max(0, (tileH - 36) * fillRatio);
+          ctx.fillStyle = tileSkin.holdFill;
+          roundRect(ctx, barX, bottomY - 20 - filledH, 8, filledH, 4);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x + w / 2, bottomY - 22, 10, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        roundRect(ctx, x + 4, topY + 4, w - 8, 14, 6);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+    updateHud();
+  }
+
+  // Particles
+  for (var i = particles.length - 1; i >= 0; i--) {
+    var p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 320 * dt;
+    p.life -= dt * 2.2;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Floating Texts
+  for (var i = floatingTexts.length - 1; i >= 0; i--) {
+    var ft = floatingTexts[i];
+    ft.y -= 55 * dt;
+    ft.life -= dt * 1.8;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.font = '900 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+
+  if (failFlash > 0) {
+    ctx.fillStyle = `rgba(255, 20, 60, ${failFlash * 0.45})`;
+    ctx.fillRect(0, 0, W, H);
+    failFlash = Math.max(0, failFlash - dt * 3);
+  }
+
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+// ==================== UI RENDERING & BINDINGS ====================
+function renderSongList() {
+  var list = document.getElementById('songList');
+  list.innerHTML = '';
+  SONGS.forEach(song => {
+    var best = save.bestScores[song.id] || 0;
+    var stars = save.bestStars[song.id] || 0;
+    var card = document.createElement('div');
+    card.className = 'song-card';
+    card.innerHTML = `
+      <div class="song-info">
+        <div class="song-disc" style="background: linear-gradient(135deg, ${song.color}, #11162b);">${song.icon}</div>
+        <div class="song-meta">
+          <div class="song-title">${song.title}</div>
+          <div class="song-stats">
+            <span class="stars">${'★'.repeat(stars) + '☆'.repeat(3 - stars)}</span>
+            <span>• Рекорд: ${best}</span>
+          </div>
+        </div>
+      </div>
+      <button class="play-btn">ИГРАТЬ</button>
+    `;
+    card.querySelector('.play-btn').addEventListener('click', () => startGame(song));
+    list.appendChild(card);
+  });
+}
+
+function renderSkins() {
+  document.getElementById('gemCount').textContent = save.gems;
+  var bgSkin = BG_SKINS.find(b => b.id === save.selectedBg) || BG_SKINS[0];
+  document.getElementById('bgBackdrop').style.background = `radial-gradient(circle at 50% 20%, ${bgSkin.mid} 0%, ${bgSkin.bot} 100%)`;
+
+  var bgGrid = document.getElementById('bgSkinsGrid');
+  bgGrid.innerHTML = '';
+  BG_SKINS.forEach(skin => {
+    var unlocked = save.unlockedBg.includes(skin.id);
+    var selected = save.selectedBg === skin.id;
+    var card = document.createElement('div');
+    card.className = 'skin-card' + (selected ? ' selected' : '');
+    card.innerHTML = `
+      <div class="skin-preview" style="background: linear-gradient(180deg, ${skin.top}, ${skin.mid}, ${skin.bot});">
+        <div style="width:40%;height:100%;border-left:1px solid ${skin.line};border-right:1px solid ${skin.line};"></div>
+      </div>
+      <div class="skin-name">${skin.name}</div>
+      <div class="skin-badge">${selected ? 'Выбрано' : (unlocked ? 'Доступно' : skin.price + ' 💎')}</div>
+    `;
+    card.addEventListener('click', () => {
+      if (unlocked) {
+        save.selectedBg = skin.id;
+        persist();
+        renderSkins();
+      } else if (save.gems >= skin.price) {
+        save.gems -= skin.price;
+        save.unlockedBg.push(skin.id);
+        save.selectedBg = skin.id;
+        persist();
+        renderSkins();
+      } else {
+        alert('Недостаточно кристаллов 💎! Сыграйте треки, чтобы заработать больше.');
+      }
+    });
+    bgGrid.appendChild(card);
+  });
+
+  var tileGrid = document.getElementById('tileSkinsGrid');
+  tileGrid.innerHTML = '';
+  TILE_SKINS.forEach(skin => {
+    var unlocked = save.unlockedTile.includes(skin.id);
+    var selected = save.selectedTile === skin.id;
+    var card = document.createElement('div');
+    card.className = 'skin-card' + (selected ? ' selected' : '');
+    card.innerHTML = `
+      <div class="skin-preview" style="background:#0d1122;">
+        <div style="width:44px;height:52px;border-radius:${skin.radius}px;background:linear-gradient(180deg,${skin.fillTop},${skin.fillBot});border:2px solid ${skin.border};box-shadow:0 0 12px ${skin.glow};"></div>
+      </div>
+      <div class="skin-name">${skin.name}</div>
+      <div class="skin-badge">${selected ? 'Выбрано' : (unlocked ? 'Доступно' : skin.price + ' 💎')}</div>
+    `;
+    card.addEventListener('click', () => {
+      if (unlocked) {
+        save.selectedTile = skin.id;
+        persist();
+        renderSkins();
+      } else if (save.gems >= skin.price) {
+        save.gems -= skin.price;
+        save.unlockedTile.push(skin.id);
+        save.selectedTile = skin.id;
+        persist();
+        renderSkins();
+      } else {
+        alert('Недостаточно кристаллов 💎!');
+      }
+    });
+    tileGrid.appendChild(card);
+  });
+
+  var fxGrid = document.getElementById('fxSkinsGrid');
+  fxGrid.innerHTML = '';
+  FX_SKINS.forEach(skin => {
+    var unlocked = save.unlockedFx.includes(skin.id);
+    var selected = save.selectedFx === skin.id;
+    var dots = skin.colors.map(c => `<span style="width:12px;height:12px;border-radius:50%;background:${c};display:inline-block;margin:0 3px;box-shadow:0 0 8px ${c};"></span>`).join('');
+    var card = document.createElement('div');
+    card.className = 'skin-card' + (selected ? ' selected' : '');
+    card.innerHTML = `
+      <div class="skin-preview" style="background:#0d1122;">${dots}</div>
+      <div class="skin-name">${skin.name}</div>
+      <div class="skin-badge">${selected ? 'Выбрано' : (unlocked ? 'Доступно' : skin.price + ' 💎')}</div>
+    `;
+    card.addEventListener('click', () => {
+      if (unlocked) {
+        save.selectedFx = skin.id;
+        persist();
+        renderSkins();
+      } else if (save.gems >= skin.price) {
+        save.gems -= skin.price;
+        save.unlockedFx.push(skin.id);
+        save.selectedFx = skin.id;
+        persist();
+        renderSkins();
+      } else {
+        alert('Недостаточно кристаллов 💎!');
+      }
+    });
+    fxGrid.appendChild(card);
+  });
+}
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Difficulty
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  if (btn.dataset.diff === save.difficulty) btn.classList.add('active');
+  else btn.classList.remove('active');
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    save.difficulty = btn.dataset.diff;
+    persist();
+  });
+});
+
+// Settings bindings
+var freeTapEl = document.getElementById('freeTapToggle');
+freeTapEl.checked = save.freeTap;
+freeTapEl.addEventListener('change', (e) => {
+  save.freeTap = e.target.checked;
+  persist();
+});
+
+var volMusicEl = document.getElementById('volMusic');
+volMusicEl.value = save.volMusic;
+volMusicEl.addEventListener('input', (e) => {
+  save.volMusic = parseFloat(e.target.value);
+  musicAudio.volume = save.volMusic;
+  persist();
+});
+
+var volSfxEl = document.getElementById('volSfx');
+volSfxEl.value = save.volSfx;
+volSfxEl.addEventListener('input', (e) => {
+  save.volSfx = parseFloat(e.target.value);
+  persist();
+});
+
+var showKeysEl = document.getElementById('showKeysToggle');
+showKeysEl.checked = save.showKeys;
+showKeysEl.addEventListener('change', (e) => {
+  save.showKeys = e.target.checked;
+  persist();
+});
+
+var visEl = document.getElementById('visualizerToggle');
+visEl.checked = save.visualizer;
+visEl.addEventListener('change', (e) => {
+  save.visualizer = e.target.checked;
+  persist();
+});
+
+// Pause & Result Buttons
+function togglePause() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    musicAudio.pause();
+    document.getElementById('pauseSongTitle').textContent = currentSong.title;
+    document.getElementById('pauseScreen').classList.remove('hidden');
+  } else if (gameState === 'paused') {
+    gameState = 'playing';
+    lastFrameTime = performance.now();
+    musicAudio.play().catch(() => {});
+    document.getElementById('pauseScreen').classList.add('hidden');
+  }
+}
+
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('restartPauseBtn').addEventListener('click', () => startGame(currentSong));
+document.getElementById('quitPauseBtn').addEventListener('click', () => {
+  gameState = 'menu';
+  musicAudio.pause();
+  document.getElementById('pauseScreen').classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('keyHints').classList.add('hidden');
+  renderSongList();
+  renderSkins();
+  document.getElementById('menuScreen').classList.remove('hidden');
+});
+
+document.getElementById('retryBtn').addEventListener('click', () => startGame(currentSong));
+document.getElementById('menuBtn').addEventListener('click', () => {
+  gameState = 'menu';
+  document.getElementById('resultScreen').classList.add('hidden');
+  renderSongList();
+  renderSkins();
+  document.getElementById('menuScreen').classList.remove('hidden');
+});
+
+window.addEventListener('error', function(ev) {
+  var list = document.getElementById('songList');
+  if (list && list.children.length === 0) {
+    list.innerHTML = '<div style="background:rgba(255,42,133,0.18);border:1px solid #ff2a85;border-radius:12px;padding:12px;font-size:13px;">Ошибка скрипта: ' + (ev.message || 'неизвестная ошибка') + '</div>';
+  }
+});
+
+try {
+  renderSongList();
+  renderSkins();
+} catch (err) {
+  var list = document.getElementById('songList');
+  if (list) {
+    list.innerHTML = '<div style="background:rgba(255,42,133,0.18);border:1px solid #ff2a85;border-radius:12px;padding:12px;font-size:13px;">Ошибка запуска интерфейса: ' + (err && err.message ? err.message : err) + '</div>';
+  }
+}
+</script>
+
+<script>
+(function() {
+  function bindFallbackUI() {
+    var list = document.getElementById('songList');
+    if (list && list.children.length === 0) {
+      var fallbackSongs = [
+        { id: 's1', title: 'Новогодняя Династия', file: 'audio/track_7.mp3', bpm: 128, color: '#ff2a85', icon: '🎄' },
+        { id: 's2', title: 'КО МНЕ ДОМОЙ', file: 'audio/track_4.mp3', bpm: 138, color: '#ff7b00', icon: '🔥' },
+        { id: 's3', title: 'ЛУЧШИЕ ТВИНСЛОПЫ 2026', file: 'audio/track_5.mp3', bpm: 145, color: '#00e5ff', icon: '⚡' },
+        { id: 's4', title: 'МАНДАРИНКА КАВЕР', file: 'audio/track_6.mp3', bpm: 132, color: '#ffa500', icon: '🍊' },
+        { id: 's5', title: 'gummy', file: 'audio/track_2.mp3', bpm: 130, color: '#39ff14', icon: '🐻' },
+        { id: 's6', title: '2026-2027', file: 'audio/track_1.mp3', bpm: 140, color: '#b829ff', icon: '🎆' },
+        { id: 's7', title: 'Список в магазин на новый год', file: 'audio/track_8.mp3', bpm: 126, color: '#00ffa3', icon: '🛒' },
+        { id: 's8', title: 'itakpoexali', file: 'audio/track_3.mp3', bpm: 124, color: '#ffd700', icon: '🎒' }
+      ];
+      for (var i = 0; i < fallbackSongs.length; i++) {
+        var s = fallbackSongs[i];
+        var card = document.createElement('div');
+        card.className = 'song-card';
+        card.innerHTML = '<div class="song-info"><div class="song-disc" style="background:' + s.color + ';">' + s.icon + '</div><div class="song-meta"><div class="song-title">' + s.title + '</div><div class="song-stats"><span>★☆☆ • Рекорд: 0</span></div></div></div><button class="play-btn" type="button">ИГРАТЬ</button>';
+        (function(songObj) {
+          var btn = card.querySelector('.play-btn');
+          if (btn) {
+            btn.onclick = function() {
+              if (typeof startGame === 'function') {
+                startGame(songObj);
+              } else {
+                var menu = document.getElementById('menuScreen');
+                var hud = document.getElementById('hud');
+                if (menu) menu.classList.add('hidden');
+                if (hud) hud.classList.remove('hidden');
+                var audio = new Audio(songObj.file);
+                audio.play().catch(function(){});
+              }
+            };
+          }
+        })(s);
+        list.appendChild(card);
+      }
+    }
+    var bgGrid = document.getElementById('bgSkinsGrid');
+    if (bgGrid && bgGrid.children.length === 0) {
+      var bgs = [
+        { name: 'Полярная ночь', top: '#0b1026', mid: '#182854', bot: '#090d1e' },
+        { name: 'Зимняя сказка', top: '#0d253f', mid: '#1d4e89', bot: '#09182b' },
+        { name: 'Киберпанк 2026', top: '#1a0633', mid: '#3b0963', bot: '#120322' },
+        { name: 'Золотой закат', top: '#2b0f1c', mid: '#6e2136', bot: '#1a0810' }
+      ];
+      for (var b = 0; b < bgs.length; b++) {
+        var bc = document.createElement('div');
+        bc.className = 'skin-card';
+        bc.innerHTML = '<div class="skin-preview" style="background:linear-gradient(180deg,' + bgs[b].top + ',' + bgs[b].mid + ',' + bgs[b].bot + ');"></div><div class="skin-name">' + bgs[b].name + '</div><div class="skin-badge">Доступно</div>';
+        bgGrid.appendChild(bc);
+      }
+    }
+    var tileGrid = document.getElementById('tileSkinsGrid');
+    if (tileGrid && tileGrid.children.length === 0) {
+      var tilesList = [
+        { name: 'Классика Рояль', c1: '#1c2237', c2: '#090c15' },
+        { name: 'Неоновый импульс', c1: '#ff2a85', c2: '#790944' },
+        { name: 'Ледяной кристалл', c1: '#a8f0ff', c2: '#2998c9' },
+        { name: 'Королевское золото', c1: '#ffe066', c2: '#b87d00' }
+      ];
+      for (var k = 0; k < tilesList.length; k++) {
+        var tc = document.createElement('div');
+        tc.className = 'skin-card';
+        tc.innerHTML = '<div class="skin-preview" style="background:#0d1122;"><div style="width:44px;height:52px;border-radius:10px;background:linear-gradient(180deg,' + tilesList[k].c1 + ',' + tilesList[k].c2 + ');"></div></div><div class="skin-name">' + tilesList[k].name + '</div><div class="skin-badge">Доступно</div>';
+        tileGrid.appendChild(tc);
+      }
+    }
+    var tabs = document.querySelectorAll('.tab-btn');
+    for (var t = 0; t < tabs.length; t++) {
+      (function(btn) {
+        if (!btn._fbBound) {
+          btn._fbBound = true;
+          btn.addEventListener('click', function() {
+            var allBtns = document.querySelectorAll('.tab-btn');
+            var allTabs = document.querySelectorAll('.tab-content');
+            for (var x = 0; x < allBtns.length; x++) allBtns[x].classList.remove('active');
+            for (var y = 0; y < allTabs.length; y++) allTabs[y].classList.remove('active');
+            btn.classList.add('active');
+            var target = document.getElementById(btn.getAttribute('data-tab'));
+            if (target) target.classList.add('active');
+          });
+        }
+      })(tabs[t]);
+    }
+  }
+  bindFallbackUI();
+  setTimeout(bindFallbackUI, 300);
+})();
+</script>
+
+</body>
+</html>
